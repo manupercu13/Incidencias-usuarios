@@ -1,13 +1,17 @@
 import streamlit as st
 import csv
 import os
+import pandas as pd
 from datetime import datetime
+
+# ==========================================
+# CONFIGURACIÓN DE ACCESO PRIVADO
+# ==========================================
+ARCHIVO_CSV = "registros_incidencias.csv"
+CLAVE_ADMIN = "Admin2026"  # <-- Cambia esta contraseña por la que prefieras
 
 # Configuración de la página
 st.set_page_config(page_title="Registro de Incidencias", page_icon="🎫", layout="centered")
-
-# Nombre del archivo que se guardará únicamente en tu carpeta local
-ARCHIVO_CSV = "registros_incidencias.csv"
 
 # Inicializar variable de sesión para mantener visible el último ticket generado
 if "ultimo_ticket" not in st.session_state:
@@ -61,6 +65,20 @@ st.markdown("""
         transition: 0.3s ease !important;
     }
     div[data-testid="stFormSubmitButton"] > button:hover {
+        background-color: #7B3FA0 !important;
+        color: #F5C4AF !important;
+    }
+
+    /* Botón de descarga CSV dentro del panel privado */
+    div[data-testid="stDownloadButton"] > button {
+        background-color: #4A2574 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 8px !important;
+        width: 100% !important;
+        font-weight: 600 !important;
+    }
+    div[data-testid="stDownloadButton"] > button:hover {
         background-color: #7B3FA0 !important;
         color: #F5C4AF !important;
     }
@@ -124,7 +142,7 @@ def generar_ticket_correlativo():
     siguiente_numero = ultimo_correlativo + 1
     return f"{prefijo}{siguiente_numero:04d}"
 
-# Función para guardar los datos únicamente en tu carpeta local
+# Función para guardar los datos en el CSV
 def guardar_en_csv(fila):
     archivo_existe = os.path.isfile(ARCHIVO_CSV)
     with open(ARCHIVO_CSV, mode="a", newline="", encoding="utf-8-sig") as archivo:
@@ -137,7 +155,7 @@ def guardar_en_csv(fila):
 st.title("🎫 Registro de Inconvenientes")
 st.markdown('<p class="subtitulo">Complete los campos para generar su número de ticket</p>', unsafe_allow_html=True)
 
-# Formulario
+# Formulario público
 with st.form("formulario_incidencias", clear_on_submit=True):
     dni_ce = st.text_input("1. DNI o CE:", max_chars=12, placeholder="Ej. 71234567")
     
@@ -167,13 +185,11 @@ with st.form("formulario_incidencias", clear_on_submit=True):
             try:
                 numero_ticket = generar_ticket_correlativo()
                 fecha_hora = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
-                # Limpiamos saltos de línea en comentarios para evitar rupturas en el CSV
                 comentario_limpio = " ".join(comentarios.split()) if comentarios.strip() else "Sin comentarios"
                 
                 nueva_fila = [numero_ticket, fecha_hora, dni_ce.strip(), tipo_credencial, inconveniente, comentario_limpio]
                 guardar_en_csv(nueva_fila)
                 
-                # Guardamos los datos en la sesión para mostrarlos fuera del formulario
                 st.session_state.ultimo_ticket = {
                     "numero": numero_ticket,
                     "dni": dni_ce.strip(),
@@ -199,3 +215,31 @@ if st.session_state.ultimo_ticket:
             </div>
         </div>
     """, unsafe_allow_html=True)
+
+# ==========================================
+# ACCESO OCULTO PARA ADMINISTRADOR
+# ==========================================
+st.markdown("<br><br>", unsafe_allow_html=True)
+with st.expander("🔒 Administración"):
+    clave_ingresada = st.text_input("Contraseña de acceso:", type="password", key="clave_admin_input")
+    
+    if clave_ingresada == CLAVE_ADMIN:
+        if os.path.isfile(ARCHIVO_CSV):
+            st.success("✅ Acceso concedido")
+            
+            # Mostrar vista previa de los registros
+            df_registros = pd.read_csv(ARCHIVO_CSV, sep=";", dtype=str)
+            st.dataframe(df_registros, use_container_width=True, hide_index=True)
+            
+            # Botón de descarga privado
+            with open(ARCHIVO_CSV, "rb") as file:
+                st.download_button(
+                    label="📥 Descargar base de datos (CSV)",
+                    data=file,
+                    file_name="registros_incidencias.csv",
+                    mime="text/csv"
+                )
+        else:
+            st.info("Aún no se han registrado tickets.")
+    elif clave_ingresada != "":
+        st.error("Contraseña incorrecta.")
