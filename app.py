@@ -97,7 +97,7 @@ st.markdown("""
         color: #FFFFFF;
         font-size: 14px;
         margin-top: 12px;
-        opacity: 0.9;
+        opacity: 0.95;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -130,7 +130,7 @@ def guardar_en_csv(fila):
     with open(ARCHIVO_CSV, mode="a", newline="", encoding="utf-8-sig") as archivo:
         escritor = csv.writer(archivo, delimiter=";")
         if not archivo_existe:
-            escritor.writerow(["Ticket", "Fecha y Hora", "DNI o CE", "Tipo de credencial", "Inconveniente"])
+            escritor.writerow(["Ticket", "Fecha y Hora", "DNI o CE", "Tipo de credencial", "Inconveniente", "Comentarios"])
         escritor.writerow(fila)
 
 # Encabezado
@@ -150,6 +150,12 @@ with st.form("formulario_incidencias", clear_on_submit=True):
         "3. Inconveniente:",
         ["Sin credenciales", "Contraseña incorrecta", "OTP no autorizado", "Sin marca Wow"]
     )
+
+    comentarios = st.text_area(
+        "4. Comentarios:",
+        placeholder="Ingrese detalles adicionales, usuario, teléfono o cualquier observación...",
+        height=100
+    )
     
     submitted = st.form_submit_button("Guardar Registro")
 
@@ -161,8 +167,10 @@ with st.form("formulario_incidencias", clear_on_submit=True):
             try:
                 numero_ticket = generar_ticket_correlativo()
                 fecha_hora = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+                # Limpiamos saltos de línea en comentarios para evitar rupturas en el CSV
+                comentario_limpio = " ".join(comentarios.split()) if comentarios.strip() else "Sin comentarios"
                 
-                nueva_fila = [numero_ticket, fecha_hora, dni_ce.strip(), tipo_credencial, inconveniente]
+                nueva_fila = [numero_ticket, fecha_hora, dni_ce.strip(), tipo_credencial, inconveniente, comentario_limpio]
                 guardar_en_csv(nueva_fila)
                 
                 # Guardamos los datos en la sesión para mostrarlos fuera del formulario
@@ -170,7 +178,8 @@ with st.form("formulario_incidencias", clear_on_submit=True):
                     "numero": numero_ticket,
                     "dni": dni_ce.strip(),
                     "credencial": tipo_credencial,
-                    "inconveniente": inconveniente
+                    "inconveniente": inconveniente,
+                    "comentarios": comentario_limpio
                 }
             except PermissionError:
                 st.error("❌ Error: Cierra el archivo 'registros_incidencias.csv' en Excel antes de guardar.")
@@ -185,7 +194,8 @@ if st.session_state.ultimo_ticket:
             <h3>✅ Registro Guardado - Número de Ticket</h3>
             <div class="ticket-numero">{t['numero']}</div>
             <div class="ticket-detalle">
-                Documento: <strong>{t['dni']}</strong> | Credencial: <strong>{t['credencial']}</strong> | Motivo: <strong>{t['inconveniente']}</strong>
+                Documento: <strong>{t['dni']}</strong> | Credencial: <strong>{t['credencial']}</strong> | Motivo: <strong>{t['inconveniente']}</strong><br>
+                Comentarios: <em>{t['comentarios']}</em>
             </div>
         </div>
     """, unsafe_allow_html=True)
